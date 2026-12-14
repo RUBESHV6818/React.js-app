@@ -1,0 +1,5 @@
+import crypto from 'node:crypto';
+const cookieOptions=()=>({httpOnly:false,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:Number(process.env.SESSION_TTL_HOURS||12)*3600000});
+export function issueCsrf(req,res){const token=crypto.randomBytes(32).toString('base64url');res.cookie('csrf',token,cookieOptions());res.json({data:{csrfToken:token}})}
+export function requireCsrf(req,res,next){if(!['POST','PUT','PATCH','DELETE'].includes(req.method))return next();const origin=req.get('origin'),allowed=(process.env.FRONTEND_ORIGIN||'http://localhost:5173').split(',').map(v=>v.trim());if(!origin||!allowed.includes(origin))return res.status(403).json({error:{code:'CSRF_REJECTED',message:'Request origin is not allowed.'}});const cookie=req.cookies?.csrf,header=req.get('x-csrf-token');if(!cookie||!header)return res.status(403).json({error:{code:'CSRF_REJECTED',message:'Refresh the page and try again.'}});const a=Buffer.from(cookie),b=Buffer.from(header);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return res.status(403).json({error:{code:'CSRF_REJECTED',message:'Refresh the page and try again.'}});next()}
+
