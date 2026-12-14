@@ -1,11 +1,14 @@
 [build]
-  base = "frontend"
-  command = "npm ci && npm run build"
-  publish = "dist"
+  command = "npm ci --prefix backend && npm ci --prefix frontend && npm run build --prefix frontend"
+  publish = "frontend/dist"
+
+[functions]
+  directory = "backend/netlify/functions"
+  node_bundler = "esbuild"
 
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-RENDER-SERVICE.onrender.com/api/:splat"
+  to = "/.netlify/functions/api/api/:splat"
   status = 200
   force = true
 
@@ -13,4 +16,3 @@
   from = "/*"
   to = "/index.html"
   status = 200
-
