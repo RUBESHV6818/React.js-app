@@ -1,4 +1,113 @@
-import{useCallback,useEffect,useState}from'react';import{LogOut,Plus,Search,ChevronLeft,ChevronRight,Pencil,Trash2,X,Layers3,CheckCircle2,PauseCircle}from'lucide-react';import{api}from'../services/api';import{useAuth}from'../context/AuthContext';
-const blank={name:'',description:'',category:'General',status:'Active'},dt=v=>new Date(v).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-export default function Dashboard(){const{user,logout}=useAuth();const[items,I]=useState([]),[summary,S]=useState({total:0,active:0,inactive:0}),[cats,C]=useState([]),[page,P]=useState(1),[pages,PS]=useState(1),[search,Q]=useState(''),[category,QC]=useState(''),[status,QS]=useState(''),[loading,L]=useState(true),[modal,M]=useState(false),[editing,ED]=useState(null),[form,F]=useState(blank),[error,ER]=useState(''),[toast,T]=useState('');const load=useCallback(async()=>{L(true);try{const[a,b]=await Promise.all([api.get('/records',{params:{page,limit:8,search,category,status}}),api.get('/records/summary')]);I(a.data.data.items);PS(Math.max(1,a.data.data.pagination.totalPages));S(b.data.data.summary);C(b.data.data.categories)}catch(e){if(e.response?.status===401)location.assign('/login');else ER('Could not load records. Check your connection and retry.')}finally{L(false)}},[page,search,category,status]);useEffect(()=>{const t=setTimeout(load,250);return()=>clearTimeout(t)},[load]);const notifyToast=m=>{T(m);setTimeout(()=>T(''),2500)};function open(r){ED(r||null);F(r?{name:r.name,description:r.description,category:r.category,status:r.status}:blank);ER('');M(true)}async function save(e){e.preventDefault();if(!form.name.trim()||!form.category.trim())return ER('Name and category are required.');try{if(editing)await api.put(`/records/${editing.id}`,form);else await api.post('/records',form);M(false);notifyToast(editing?'Record updated':'Record added');await load()}catch(e){ER(e.response?.data?.error?.message||'Could not save this record.')}}async function remove(r){if(!confirm(`Delete “${r.name}”? This action cannot be undone.`))return;try{await api.delete(`/records/${r.id}`);notifyToast('Record deleted');await load()}catch{ER('Could not delete this record.')}}return <div className="app-shell"><header className="topbar"><a href="/" className="brand"><span className="brand-icon"><Layers3 size={18}/></span> northstar<span className="brand-dot">.</span></a><div className="top-right"><span className="user-avatar">{user?.name?.[0]?.toUpperCase()||'A'}</span><div className="user-meta"><strong>{user?.name}</strong><span>Administrator</span></div><button className="logout-btn" onClick={logout}><LogOut size={16}/><span>Sign out</span></button></div></header><main className="dashboard"><div className="page-heading"><div><span className="eyebrow">OVERVIEW</span><h1>Your records</h1><p className="muted">A tidy place for all the details that keep things moving.</p></div><button className="primary-btn add-btn" onClick={()=>open()}><Plus size={17}/> Add record</button></div><section className="stats">{[['Total records',summary.total,'Across all categories',Layers3,'blue'],['Active',summary.active,`${summary.total?Math.round(summary.active/summary.total*100):0}% of all records`,CheckCircle2,'green'],['Inactive',summary.inactive,'Currently paused',PauseCircle,'gray']].map(([title,num,sub,Icon,color])=><article className="stat-card" key={title}><div className="stat-top"><span>{title}</span><span className={`stat-icon ${color}`}><Icon size={17}/></span></div><strong>{num}</strong><small>{sub}</small></article>)}</section><section className="records-panel"><div className="panel-heading"><div><h2>All records</h2><p>Manage and review your workspace data.</p></div><span className="record-count">{summary.total} total</span></div><div className="filters"><div className="search-box"><Search size={17}/><input placeholder="Search records…" value={search} onChange={e=>{Q(e.target.value);P(1)}}/></div><select aria-label="Filter category" value={category} onChange={e=>{QC(e.target.value);P(1)}}><option value="">All categories</option>{cats.map(c=><option key={c}>{c}</option>)}</select><select aria-label="Filter status" value={status} onChange={e=>{QS(e.target.value);P(1)}}><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></div>{error&&!modal&&<div className="alert inline-alert">{error}<button onClick={()=>{ER('');load()}}>Retry</button></div>}<div className="table-wrap"><table><thead><tr><th>RECORD</th><th>CATEGORY</th><th>STATUS</th><th>CREATED</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{loading?<tr><td colSpan="5" className="table-message">Loading records…</td></tr>:items.length===0?<tr><td colSpan="5" className="table-message"><strong>No records found</strong><span>Try another search or add a new record.</span><button className="text-btn" onClick={()=>open()}>Create your first record</button></td></tr>:items.map(r=><tr key={r.id}><td><div className="record-name">{r.name}</div><div className="record-desc">{r.description||'No description provided'}</div></td><td><span className="category-pill">{r.category}</span></td><td><span className={`status-pill ${r.status.toLowerCase()}`}><i/>{r.status}</span></td><td className="date-cell">{dt(r.created_at)}</td><td><div className="row-actions"><button aria-label={`Edit ${r.name}`} onClick={()=>open(r)}><Pencil size={16}/></button><button aria-label={`Delete ${r.name}`} onClick={()=>remove(r)}><Trash2 size={16}/></button></div></td></tr>)}</tbody></table></div><div className="table-footer"><span>Page {page} of {pages}</span><div><button disabled={page<=1} onClick={()=>P(p=>p-1)} aria-label="Previous page"><ChevronLeft size={17}/></button><button disabled={page>=pages} onClick={()=>P(p=>p+1)} aria-label="Next page"><ChevronRight size={17}/></button></div></div></section><footer className="dashboard-foot">Your workspace, in good order.</footer></main>{modal&&<div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&M(false)}><form className="record-modal" onSubmit={save}><div className="modal-head"><div><span className="eyebrow">RECORD DETAILS</span><h2>{editing?'Edit record':'Add a record'}</h2></div><button type="button" className="icon-btn" onClick={()=>M(false)} aria-label="Close"><X/></button></div><label>Name<input maxLength="160" value={form.name} onChange={e=>F({...form,name:e.target.value})} placeholder="e.g. Q4 client review" autoFocus/></label><label>Category<input maxLength="80" value={form.category} onChange={e=>F({...form,category:e.target.value})} placeholder="e.g. Operations"/></label><label>Description<textarea maxLength="5000" rows="4" value={form.description} onChange={e=>F({...form,description:e.target.value})} placeholder="Add helpful context…"/></label><label>Status<select value={form.status} onChange={e=>F({...form,status:e.target.value})}><option>Active</option><option>Inactive</option></select></label>{error&&<div className="alert">{error}</div>}<div className="modal-actions"><button type="button" className="secondary-btn" onClick={()=>M(false)}>Cancel</button><button className="primary-btn">{editing?'Save changes':'Create record'}</button></div></form></div>}{toast&&<div className="toast">{toast}</div>}</div>}
+import { useCallback, useEffect, useState } from 'react';
+import { Activity, ArrowUpRight, CalendarCheck2, Check, Clock3, MapPin, MapPinCheckInside, ShieldCheck, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { formatDate, formatDuration, formatTime, haversine, todayLocal } from '../utils/format';
+import SectionHeading from '../components/SectionHeading';
+import StatCard from '../components/StatCard';
 
+const thisMonth = () => `${todayLocal().slice(0, 7)}-01`;
+function gpsMessage(error) {
+  if (error?.code === 1) return 'Location permission is blocked. Allow location access in your browser, then try again.';
+  if (error?.code === 2) return 'Your device could not determine a location. Check that device location is enabled.';
+  if (error?.code === 3) return 'Location took too long to load. Try again near a window or outdoors.';
+  return error?.message || 'Could not get your location. Check your browser settings and try again.';
+}
+function currentPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('This browser does not support location services.'));
+    navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 });
+  });
+}
+
+function EmployeeDashboard() {
+  const [today, setToday] = useState(null); const [history, setHistory] = useState([]); const [presentDays, setPresentDays] = useState(0);
+  const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [gps, setGps] = useState(null);
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [todayResult, historyResult] = await Promise.all([
+        api.get('/attendance/today'), api.get('/attendance/my', { params: { from: thisMonth(), to: todayLocal(), limit: 100 } }),
+      ]);
+      setToday(todayResult.data.data); setHistory(historyResult.data.data.items); setPresentDays(historyResult.data.data.pagination.total);
+    } catch (e) { setError(e.response?.data?.error?.message || 'Could not load your attendance. Try again.'); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  const office = today?.office; const record = today?.attendance;
+  const openSession = record && !record.checkOut;
+  const complete = record?.checkOut;
+  const distance = gps && office ? Math.round(haversine(gps.latitude, gps.longitude, office.latitude, office.longitude)) : null;
+  const withinFence = distance !== null && distance <= Number(office?.radiusMeters);
+  const accurate = gps && gps.accuracy <= Number(today?.maxAccuracyMeters || 100);
+
+  async function markAttendance(action) {
+    setError(''); setNotice(''); setGps(null); setBusy(true);
+    try {
+      if (!office) throw new Error('Your administrator needs to assign an office before you can mark attendance.');
+      if (!office.isActive) throw new Error('Your assigned office is inactive. Contact your administrator.');
+      setNotice('Getting a fresh GPS reading…');
+      const position = await currentPosition();
+      const reading = { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy };
+      setGps(reading); setNotice('');
+      if (!accurate && reading.accuracy > Number(today?.maxAccuracyMeters || 100)) throw new Error(`GPS accuracy is ${Math.round(reading.accuracy)} m. The limit is ${today?.maxAccuracyMeters || 100} m. Try again in an open area.`);
+      const estimate = Math.round(haversine(reading.latitude, reading.longitude, office.latitude, office.longitude));
+      if (estimate > office.radiusMeters) throw new Error(`You are about ${estimate} m away. Move within ${office.radiusMeters} m of ${office.name} and try again.`);
+      const response = await api.post(`/attendance/${action}`, reading);
+      setNotice(response.data.data.message); await refresh();
+    } catch (e) { setNotice(''); setError(e.response?.data?.error?.message || gpsMessage(e)); }
+    finally { setBusy(false); }
+  }
+
+  if (loading && !today) return <div className="loading-card"><span className="spinner" /> Loading your attendance…</div>;
+  return <>
+    <SectionHeading eyebrow="YOUR WORKDAY" title="Good day, let’s get started." description={new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())} />
+    <div className="stats-grid stats-grid-3">
+      <StatCard label="Today" value={complete ? 'Complete' : openSession ? 'Checked in' : 'Not checked in'} note={record?.checkIn ? `Started at ${formatTime(record.checkIn)}` : 'Your day begins with a location check'} icon={CalendarCheck2} tone={complete ? 'green' : 'blue'} />
+      <StatCard label="Time on site" value={record?.totalWorkingMinutes !== null && record?.totalWorkingMinutes !== undefined ? formatDuration(record.totalWorkingMinutes) : openSession ? 'In progress' : '—'} note={record?.checkOut ? `Finished at ${formatTime(record.checkOut)}` : openSession ? 'Updates after check-out' : 'Recorded by the server'} icon={Clock3} tone="amber" />
+      <StatCard label="Present this month" value={presentDays} note="Recorded attendance days" icon={Activity} tone="violet" />
+    </div>
+
+    <section className="attendance-action-card">
+      <div className="attendance-action-main">
+        <div className="action-heading-row"><div><div className="section-eyebrow">LOCATION CHECK</div><h2>Mark your attendance</h2></div><span className={`status-pill ${complete ? 'good' : openSession ? 'working' : 'neutral'}`}><i />{complete ? 'Day completed' : openSession ? 'On the clock' : 'Not started'}</span></div>
+        <p className="action-copy">Your location is requested only when you press the button. The server checks the reading against your assigned office before saving attendance.</p>
+        <div className="office-info"><span className="office-icon"><MapPin size={18} /></span><div><span>ASSIGNED OFFICE</span><strong>{office?.name || 'No office assigned'}</strong><small>{office?.address || 'Ask your administrator to assign an office.'}</small></div>{office && <span className="radius-label">{office.radiusMeters} m boundary</span>}</div>
+        {gps && <div className={`location-reading ${accurate && withinFence ? 'reading-good' : 'reading-warn'}`}><span className="reading-dot" /><div><strong>{accurate && withinFence ? 'Inside the office boundary' : !accurate ? 'GPS needs a clearer reading' : 'Outside the office boundary'}</strong><small>Accuracy ±{Math.round(gps.accuracy)} m{distance !== null ? ` · ${distance} m from office` : ''}</small></div></div>}
+        {error && <div className="alert" role="alert">{error}</div>}{notice && <div className="notice" role="status"><Check size={15} />{notice}</div>}
+        <button className="button button-primary attendance-button" disabled={busy || complete} onClick={() => markAttendance(openSession ? 'check-out' : 'check-in')}>
+          {busy ? <><span className="button-spinner" /> Checking location…</> : complete ? <><Check size={17} /> Attendance complete</> : openSession ? <><MapPinCheckInside size={17} /> Check out</> : <><MapPinCheckInside size={17} /> Check in from office</>}
+        </button>
+        <div className="privacy-note"><ShieldCheck size={15} /> Location is used for this attendance action; continuous tracking is not used.</div>
+      </div>
+      <div className="attendance-action-side"><div className="today-label">TODAY’S RECORD</div>{record ? <><div className="time-pair"><span>Check-in</span><strong>{formatTime(record.checkIn)}</strong></div><div className="time-divider" /><div className="time-pair"><span>Check-out</span><strong>{formatTime(record.checkOut)}</strong></div><div className="time-divider" /><div className="time-pair"><span>Work duration</span><strong>{formatDuration(record.totalWorkingMinutes)}</strong></div></> : <div className="empty-today"><span className="empty-clock"><Clock3 size={21} /></span><strong>No check-in yet</strong><span>Your first location-verified check-in will appear here.</span></div>}<div className="today-foot">Times shown in Asia/Kolkata</div></div>
+    </section>
+
+    <section className="panel attendance-history-panel"><div className="panel-heading"><div><div className="section-eyebrow">YOUR ACTIVITY</div><h2>Recent attendance</h2></div><Link to="/attendance" className="text-link">View history <ArrowUpRight size={15} /></Link></div>
+      {history.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>DATE</th><th>OFFICE</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>WORKED</th><th>STATUS</th></tr></thead><tbody>{history.slice(0, 5).map(row => <tr key={row.id}><td>{formatDate(row.attendanceDate)}</td><td>{row.officeName}</td><td>{formatTime(row.checkIn)}</td><td>{formatTime(row.checkOut)}</td><td>{formatDuration(row.totalWorkingMinutes)}</td><td><span className={`table-status ${row.checkOut ? 'complete' : 'open'}`}>{row.checkOut ? 'Complete' : 'In progress'}</span></td></tr>)}</tbody></table></div> : <div className="empty-state"><span className="empty-state-icon"><CalendarCheck2 size={20} /></span><strong>No attendance history yet</strong><p>Your completed workdays will appear here.</p></div>}
+    </section>
+  </>;
+}
+
+function AdminDashboard() {
+  const [summary, setSummary] = useState(null); const [recent, setRecent] = useState([]); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => { try { const [a,b] = await Promise.all([api.get('/admin/attendance/overview'),api.get('/admin/attendance',{params:{limit:6}})]); setSummary(a.data.data); setRecent(b.data.data.items); } catch (e) { setError(e.response?.data?.error?.message || 'Could not load attendance overview.'); } finally { setLoading(false); } }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  return <>
+    <SectionHeading eyebrow="ADMINISTRATION" title="Attendance overview" description="A clear picture of today’s attendance across your team." action={<Link to="/reports" className="button button-secondary">View reports <ArrowUpRight size={16} /></Link>} />
+    {error && <div className="alert">{error} <button className="inline-action" onClick={refresh}>Retry</button></div>}
+    <div className="stats-grid stats-grid-4">
+      <StatCard label="Active employees" value={summary?.totalEmployees ?? (loading ? '—' : 0)} note="Enabled employee accounts" icon={Users} tone="blue" />
+      <StatCard label="Present today" value={summary?.presentToday ?? (loading ? '—' : 0)} note={summary ? `${summary.attendancePercent}% of active employees` : 'Attendance recorded today'} icon={CalendarCheck2} tone="green" />
+      <StatCard label="Currently checked in" value={summary?.currentlyCheckedIn ?? (loading ? '—' : 0)} note="Open attendance sessions" icon={Clock3} tone="amber" />
+      <StatCard label="Not yet present" value={summary?.absentToday ?? (loading ? '—' : 0)} note="No check-in recorded today" icon={Activity} tone="violet" />
+    </div>
+    <div className="admin-shortcuts"><Link to="/employees" className="shortcut-card"><span className="shortcut-icon violet"><Users size={19} /></span><div><strong>Manage employees</strong><small>Add accounts, assign offices, update access.</small></div><ArrowUpRight size={17} /></Link><Link to="/offices" className="shortcut-card"><span className="shortcut-icon blue"><MapPin size={19} /></span><div><strong>Configure offices</strong><small>Set the office pin and attendance boundary.</small></div><ArrowUpRight size={17} /></Link></div>
+    <section className="panel"><div className="panel-heading"><div><div className="section-eyebrow">LATEST ACTIVITY</div><h2>Recent attendance</h2></div><Link to="/attendance" className="text-link">All attendance <ArrowUpRight size={15} /></Link></div>
+      {recent.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>EMPLOYEE</th><th>OFFICE</th><th>DATE</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>WORKED</th><th>STATUS</th></tr></thead><tbody>{recent.map(row=><tr key={row.id}><td><strong>{row.employeeName}</strong><small className="cell-sub">{row.employeeId}</small></td><td>{row.officeName}</td><td>{formatDate(row.attendanceDate)}</td><td>{formatTime(row.checkIn)}</td><td>{formatTime(row.checkOut)}</td><td>{formatDuration(row.totalWorkingMinutes)}</td><td><span className={`table-status ${row.checkOut ? 'complete' : 'open'}`}>{row.checkOut ? 'Complete' : 'In progress'}</span></td></tr>)}</tbody></table></div> : <div className="empty-state"><span className="empty-state-icon"><CalendarCheck2 size={20} /></span><strong>No attendance activity yet</strong><p>Once employees check in, their activity will appear here.</p></div>}
+    </section>
+  </>;
+}
+
+export default function Dashboard() { const { user } = useAuth(); return user?.role === 'admin' ? <AdminDashboard /> : <EmployeeDashboard />; }

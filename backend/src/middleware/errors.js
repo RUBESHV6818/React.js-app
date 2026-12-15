@@ -1,3 +1,2 @@
 export function notFound(req,res){res.status(404).json({error:{code:'NOT_FOUND',message:'Route not found.'}})}
-export function errorHandler(err,req,res,next){if(res.headersSent)return next(err);console.error(err.message);const status=err.status||500;res.status(status).json({error:{code:err.code||'INTERNAL_ERROR',message:status<500?err.message:'An unexpected server error occurred.'}})}
-
+export function errorHandler(err,req,res,next){if(res.headersSent)return next(err);console.error(err);const conflict=err.code==='ER_DUP_ENTRY';const status=err.status||(conflict?409:500);const code=err.code==='ER_DUP_ENTRY'?'DUPLICATE_VALUE':(err.code||'INTERNAL_ERROR');const message=conflict?'That email address or employee ID is already in use.':status<500?err.message:'An unexpected server error occurred.';res.status(status).json({error:{code,message,...(status<500&&err.details?{details:err.details}:{})}})}

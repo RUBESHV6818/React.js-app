@@ -1,2 +1,1 @@
 import{Router}from'express';import{signIn,signOut,currentUser}from'../controllers/authController.js';import{requireAuth}from'../middleware/auth.js';import{issueCsrf}from'../middleware/csrf.js';import rateLimit from'express-rate-limit';const r=Router();const loginLimit=rateLimit({windowMs:15*60*1000,limit:10,standardHeaders:true,legacyHeaders:false});r.get('/csrf',issueCsrf);r.post('/login',loginLimit,signIn);r.post('/logout',signOut);r.get('/me',requireAuth,currentUser);export default r;
-

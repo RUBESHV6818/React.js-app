@@ -1,4 +1,12 @@
 import {z} from 'zod';
-export const recordSchema=z.object({name:z.string().trim().min(1).max(160),description:z.string().trim().max(5000).default(''),category:z.string().trim().min(1).max(80),status:z.enum(['Active','Inactive'])}).strict();
 export const credentialsSchema=z.object({email:z.string().trim().email().max(254),password:z.string().min(1).max(200)}).strict();
-
+const positiveId=z.coerce.number().int().positive();
+const latitude=z.coerce.number().min(-90).max(90);
+const longitude=z.coerce.number().min(-180).max(180);
+export const employeeCreateSchema=z.object({employeeId:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(120),email:z.string().trim().email().max(254),password:z.string().min(12).max(200),phone:z.string().trim().max(40).default(''),department:z.string().trim().max(100).default(''),designation:z.string().trim().max(120).default(''),officeId:positiveId});
+export const employeeUpdateSchema=z.object({employeeId:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(120),email:z.string().trim().email().max(254),phone:z.string().trim().max(40).default(''),department:z.string().trim().max(100).default(''),designation:z.string().trim().max(120).default(''),officeId:positiveId});
+export const passwordResetSchema=z.object({password:z.string().min(12).max(200)});
+export const officeSchema=z.object({officeName:z.string().trim().min(1).max(120),address:z.string().trim().min(1).max(500),latitude,longitude,geofenceRadius:z.coerce.number().int().min(25).max(5000)});
+export const officeStatusSchema=z.object({isActive:z.boolean()});
+export const coordinatesSchema=z.object({latitude,longitude,accuracy:z.coerce.number().positive().max(10000)}).strict();
+export const attendanceCorrectionSchema=z.object({checkIn:z.string().datetime({offset:true}),checkOut:z.string().datetime({offset:true}).nullable(),reason:z.string().trim().min(5).max(500)}).strict();
